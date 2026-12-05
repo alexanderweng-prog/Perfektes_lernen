@@ -61,8 +61,9 @@ export function waehleAufgabe(paket, lernzielId, niveau, { ohneGruppen = [], ges
 }
 
 export class Sitzung {
-  constructor(paket, modell, { art = 'block', freigabe = null, uhr = () => new Date(), zufall = Math.random, id, appVersion = null } = {}) {
-    this.paket = paket; this.modell = modell; this.art = art; this.uhr = uhr; this.zufall = zufall;
+  // stationen: Menge der offenen Stationen (Lernpfad); neue Lernziele kommen nur aus diesen. null = alle.
+  constructor(paket, modell, { art = 'block', freigabe = null, stationen = null, uhr = () => new Date(), zufall = Math.random, id, appVersion = null } = {}) {
+    this.paket = paket; this.modell = modell; this.art = art; this.uhr = uhr; this.zufall = zufall; this.stationen = stationen;
     this.versionen = { app: appVersion, einstellungen: EINSTELLUNGEN_VERSION }; // in jedem Protokolleintrag
     this.id = id || uhr().getTime().toString(36) + Math.floor(zufall() * 1e6).toString(36);
     this.start = uhr();
@@ -99,7 +100,7 @@ export class Sitzung {
       platz = E.blockMaxAufgaben - offen.length;
       maxNeu = E.blockMaxNeueLernziele;
     }
-    const neu = lz.filter(l => istNeu(this.modell, l.id)).slice(0, Math.min(maxNeu, Math.floor(platz / 2)));
+    const neu = lz.filter(l => istNeu(this.modell, l.id) && (!this.stationen || this.stationen.has(l.kompetenz))).slice(0, Math.min(maxNeu, Math.floor(platz / 2)));
     const versatz = offen.length ? 1 : 0; // mit Abrufen beginnen, nicht mit Text
     neu.forEach((l, k) => {
       offen.push({ lernziel: l.id, phase: 'beispiel', bereitAb: versatz + k * 3, folgt: 'mitHilfe' });

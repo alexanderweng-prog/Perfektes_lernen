@@ -9,6 +9,7 @@ import { leeresModell, verbuche, status, istFaellig, passeNiveauAn, bewertungFue
 import { Sitzung, pauseNoetig, verzahne, zaehleFaellige, kontrolleStichtag, vertiefungFrei } from '../motor/sitzung.js';
 import { aktualisiereSerie, leereSerie, zieheBonus } from '../motor/belohnung.js';
 import { KATALOG } from '../pakete/katalog.js';
+import { stationsStufe, lernpfad, stationsStatus } from '../motor/lernpfad.js';
 import { ergaenze, ladeErgaenzung } from '../pakete/ergaenze.js';
 
 const TAG = 86400000;
@@ -465,6 +466,62 @@ test('Pilot Leistung: höchstens 9 Entwürfe auf Stufe 4–6 mit Begründung, l�
   }
   // Vertiefung ersetzt nie die Grundaufgaben: jedes Pilot-Lernziel hat weiterhin geprüfte Grundaufgaben
   for (const lz of new Set(pilot.map(a => a.lernziel))) assert.ok(frei.aufgaben.some(a => a.lernziel === lz && !hoheStufe(a) && a.pruefstatus === 'geprueft'));
+});
+
+/* ---------- Lernpfad ---------- */
+// Lernziel in einen Zustand bringen: 'sitzt' (Stabilität 30 Tage, nicht fällig), 'wackelt' (frisch gelernt), 'neu' (nichts)
+function mitStand(p, stand) {
+  let m = leeresModell('test');
+  for (const [id, s] of Object.entries(stand)) {
+    m = verbuche(m, id, { punkte: 1 }, t0);
+    if (s === 'sitzt') m.lernziele[id].karte = { ...m.lernziele[id].karte, state: 2, stability: 30, due: new Date(+t0 + 60 * TAG).toISOString() };
+  }
+  return m;
+}
+
+test('Lernpfad: Stufe pro Station (sitzt ab 80 % der Lernziele)', () => {
+  const lz = n => Array.from({ length: n }, (_, k) => ({ id: 'L' + k }));
+  const jetzt = new Date(+t0 + TAG);
+  assert.equal(stationsStufe(lz(5), leeresModell('t'), jetzt), 'neu');
+  assert.equal(stationsStufe(lz(5), mitStand(null, { L0: 'sitzt', L1: 'sitzt', L2: 'sitzt', L3: 'sitzt' }), jetzt), 'sitzt', '4 von 5 = 80 %');
+  assert.equal(stationsStufe(lz(5), mitStand(null, { L0: 'sitzt', L1: 'sitzt', L2: 'sitzt' }), jetzt), 'wackelt', '3 von 5 = 60 %');
+  assert.equal(stationsStufe(lz(2), mitStand(null, { L0: 'wackelt' }), jetzt), 'wackelt');
+  assert.equal(E.lernpfad.sitztAnteil, 0.8);
+});
+
+test('Lernpfad: Stationen schalten sich nacheinander frei, Lehrperson kann öffnen', () => {
+  const p = testpaket();
+  const jetzt = new Date(+t0 + TAG);
+  const offen = (m, o) => lernpfad(p, m, { jetzt, ...o }).map(s => s.offen ? 'o' : '-').join('');
+  assert.equal(offen(leeresModell('t')), 'o--', 'am Anfang nur die erste Station');
+  assert.equal(offen(mitStand(p, { A1: 'wackelt' })), 'o--', 'erste Station noch nicht ganz eingeführt');
+  assert.equal(offen(mitStand(p, { A1: 'wackelt', A2: 'wackelt' })), 'oo-', 'alle Lernziele eingeführt: nächste Station offen');
+  assert.equal(offen(leeresModell('t'), { frei: true }), 'ooo', 'Lehrperson: alles offen');
+  assert.equal(offen(leeresModell('t'), { offen: ['C'] }), 'o-o', 'Lehrperson öffnet einzelne Station');
+  assert.equal(offen(mitStand(p, { B1: 'wackelt' })), 'oo-', 'angefangene Station bleibt offen');
+  const pfad = lernpfad(p, mitStand(p, { A1: 'sitzt', A2: 'sitzt', B1: 'wackelt' }), { jetzt });
+  assert.deepEqual(pfad.map(s => s.stufe), ['sitzt', 'wackelt', 'neu']);
+  assert.deepEqual(pfad[0].zaehlung, { neu: 0, wackelt: 0, sitzt: 2 });
+  assert.deepEqual(stationsStatus(p, mitStand(p, { A1: 'sitzt', A2: 'sitzt', B1: 'wackelt' }), jetzt), { A: 'sitzt', B: 'wackelt' });
+});
+
+test('Lernpfad: Zusatzstation erst, wenn alle Pflichtstationen sitzen', () => {
+  const p = testpaket();
+  p.kompetenzen[2] = { ...p.kompetenzen[2], zusatz: true };
+  const jetzt = new Date(+t0 + TAG);
+  const zusatz = m => lernpfad(p, m, { jetzt })[2];
+  assert.equal(zusatz(mitStand(p, { A1: 'sitzt', A2: 'sitzt', B1: 'sitzt', B2: 'wackelt' })).offen, false);
+  assert.equal(zusatz(mitStand(p, { A1: 'sitzt', A2: 'sitzt', B1: 'sitzt', B2: 'sitzt' })).offen, true);
+  assert.equal(zusatz(mitStand(p, {})).zusatz, true);
+});
+
+test('Lernpfad: Sitzung bringt neue Lernziele nur aus offenen Stationen', () => {
+  const p = testpaket();
+  const s = new Sitzung(p, leeresModell('test'), { uhr: () => t0, zufall: () => 0.5, stationen: new Set(['B']) });
+  const neu = s.offen.filter(x => x.phase === 'beispiel').map(x => x.lernziel);
+  assert.ok(neu.length && neu.every(id => id.startsWith('B')), neu.join());
+  const alle = new Sitzung(p, leeresModell('test'), { uhr: () => t0, zufall: () => 0.5 });
+  assert.ok(alle.offen.some(x => x.phase === 'beispiel' && x.lernziel.startsWith('A')), 'ohne Angabe wie bisher');
 });
 
 function grossesPaket() {

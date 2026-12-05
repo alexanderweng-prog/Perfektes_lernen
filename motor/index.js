@@ -5,3 +5,4 @@ export { bewerte, leseZahl } from './bewerten.js';
 export { leeresModell, verbuche, status, istNeu, istFaellig, abrufWahrscheinlichkeit } from './schuelermodell.js';
 export { Sitzung, zaehleFaellige, freigegebeneLernziele, waehleAufgabe, pauseNoetig, kontrolleStichtag, vertiefungFrei } from './sitzung.js';
 export { aktualisiereSerie, leereSerie, zieheBonus, stufe, fortschrittStufe, tagSchluessel } from './belohnung.js';
+export { stationsStufe, lernpfad, stationsStatus } from './lernpfad.js';

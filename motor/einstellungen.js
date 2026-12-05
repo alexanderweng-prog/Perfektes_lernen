@@ -47,6 +47,12 @@ export const EINSTELLUNGEN = Object.freeze({
   // Lernstand-Anzeige
   sitztAbStabilitaetTage: 7,  // Annahme: «sitzt», wenn die Erinnerung mind. eine Woche hält
 
+  // Lernpfad (Stationen = Kompetenzen eines Pakets)
+  lernpfad: {
+    sitztAnteil: 0.8,           // eine Station sitzt, wenn mind. 80 % ihrer Lernziele sitzen
+    nacheinander: true          // Stationen schalten sich nacheinander frei (die Lehrperson kann das pro Klasse ändern)
+  },
+
   // Hinweisleiter nach einem Fehler: so viele Versuche pro Aufgabentyp (fehlt = 1, danach Lösung).
   // Zahl: 1. Versuch → Denkanstoss → 2. Versuch → Hilfe → 3. Versuch → Lösung (Annahme). Für FSRS zählt nur der erste.
   maxVersuche: { zahl: 3, fehler: 2, daten: 2, vergleich: 2, versuch: 2 }, // höhere Stufen: ein zweiter Versuch nach der Rückmeldung pro Fehler (Annahme)

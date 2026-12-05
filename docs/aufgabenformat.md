@@ -20,6 +20,8 @@ export default {
 
 Hierarchie: Kompetenz → Lernziel → Aufgabe. Die Lehrperson wertet später auf Kompetenz- und Lernziel-Ebene aus.
 
+**Lernpfad:** Die Kompetenzen eines Pakets sind die Stationen des Lernpfads, in der Reihenfolge der Liste. Eine Station sitzt, wenn mindestens 80 % ihrer Lernziele sitzen (`lernpfad.sitztAnteil` in `motor/einstellungen.js`). Stationen schalten sich nacheinander frei: die nächste, sobald alle Lernziele der vorherigen eingeführt sind. `zusatz: true` an einer Kompetenz macht sie zur **Zusatzstation**; sie öffnet sich erst, wenn alle anderen Stationen sitzen. Die Lehrperson kann pro Klasse alle Stationen öffnen oder einzelne zusätzlich. Lernziel-IDs sollen mit der Kompetenz-ID beginnen (`<kompetenz>.<name>`), wie in allen Naturalia-Paketen.
+
 ## Aufgabe: Mindestfelder
 
 | Feld | Bedeutung |

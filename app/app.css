@@ -80,3 +80,18 @@ label.einst select, .einst select { flex: 1 1 12rem; min-width: 0; width: 100%; 
 .balken i { display: block; height: 14px; background: var(--primary); border-radius: 4px; }
 .vgl { display: grid; gap: var(--space-3); }
 @media (min-width: 640px) { .vgl { grid-template-columns: 1fr 1fr; } }
+
+/* Lernpfad: Stationen als Strecke */
+.pfad { list-style: none; margin: var(--space-3) 0 0; padding: 0; position: relative; }
+.pfad::before { content: ''; position: absolute; left: 21px; top: 22px; bottom: 22px; width: 4px; background: var(--line-soft); border-radius: 2px; }
+.station { position: relative; margin-bottom: var(--space-3); }
+.station summary { display: flex; gap: var(--space-3); align-items: center; cursor: pointer; list-style: none; }
+.station summary::-webkit-details-marker { display: none; }
+.station .punkt { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+  border: 3px solid var(--line); background: var(--surface); position: relative; z-index: 1; }
+.station.wackelt .punkt { background: var(--warn-bg, #fff3c4); border-color: var(--warn, #c98a00); }
+.station.sitzt .punkt { background: var(--good-bg); border-color: var(--good); }
+.station.zu .punkt { background: var(--subtle); border-style: dashed; }
+.station.zu .stitel { opacity: .65; }
+.station details > :not(summary) { margin-left: 58px; }
+.station details[open] .tri3 { margin-top: var(--space-2); }
