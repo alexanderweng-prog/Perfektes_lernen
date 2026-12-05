@@ -1,5 +1,7 @@
 # Lernpfad: Bestand und Vorschlag
 
+> **Umgesetzt (Schritte 1–5), Stand 5.12.2026.** Entscheide von Alex: Station sitzt ab 80 % der Lernziele; Stationen schalten sich fest nacheinander frei, die Lehrperson kann pro Klasse alles oder einzelne Stationen öffnen; Feedback an die ganze Klasse und an einzelne Kinder. Code: `motor/lernpfad.js`, `app/app.js`, `app/lehrer.js`, Migration `backend/migrationen/2026-12-lernpfad.sql`. Schritt 6 (Kassenbuch MuI) offen.
+
 Stand 5.12.2026. Grundlage: `docs/lernpfad-auftrag.md`, Branch `claude/inspiring-hawking-lbp6dn` (Commit `ba000a6`). Gebaut wurde nichts.
 Kennzeichnung: **[gesehen]** = im Code nachgeprüft, **[Vermutung]** = Einschätzung ohne Beleg, **[unklar]** = weiss ich nicht.
 

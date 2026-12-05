@@ -57,6 +57,43 @@ function kapitelHtml(k) {
     <button class="btn btn-primary" data-act="kapitelSpeichern">Speichern</button>${ui.kapitelMeldung ? `<p class="small">${esc(ui.kapitelMeldung)}</p>` : ''}</details>`;
 }
 
+// Lernpfad der Klasse: Auswertung pro Station (nur Gruppen, Zahlen unter 5 verdeckt), Freischaltung, Feedback
+function lernpfadHtml(k) {
+  const p = ui.paket, d = ui.daten;
+  if (!p || !kapitelDer(k).length || !d) return '';
+  const lp = k.lernpfad || {}, offen = lp.offen || [];
+  const zellen = d.zuKlein ? null : d.stationen;
+  const zahl = x => (x == null ? 'unter 5' : x);
+  const hinweis = d.zuKlein ? 'Die Auswertung pro Station gibt es ab 5 Kindern. Freischaltung und Rückmeldungen gehen schon jetzt.'
+    : zellen === undefined ? 'Die Auswertung pro Station braucht die neue Datenbank-Version.'
+    : zellen === null ? `Die Auswertung pro Station gibt es, sobald ${d.minGruppe} Kinder dieses Thema geübt haben.`
+    : 'Anzahl Kinder pro Stufe. «unter 5» heisst weniger als 5 Kinder; das schützt einzelne Kinder.';
+  const zeilen = p.kompetenzen.map(st => {
+    const z = zellen ? (zellen.find(c => c.station === st.id) || { sitzt: null, wackelt: null, neu: d.aktiv }) : null;
+    const w = x => (x == null ? 0 : (100 * x / Math.max(1, d.aktiv)).toFixed(1)) + '%';
+    const fb = (ui.feedback || []).filter(f => f.station === st.id), fbKl = fb.find(f => !f.lernende), fbKind = fb.filter(f => f.lernende);
+    return `<li style="display:block"><div class="row"><span><b>${esc(st.titel)}</b>${st.zusatz ? ' <span class="small">(Zusatzstation)</span>' : ''}</span>
+        <label class="small"><input type="checkbox" data-offen value="${esc(st.id)}" ${offen.includes(st.id) ? 'checked' : ''}> immer offen</label></div>
+      ${z ? `<p class="small">sitzt ${zahl(z.sitzt)} · wackelt ${zahl(z.wackelt)} · noch nicht gefragt ${zahl(z.neu)}</p>
+        <div class="tri3"><span class="s" style="width:${w(z.sitzt)}"></span><span class="w" style="width:${w(z.wackelt)}"></span><span class="n" style="width:${w(z.neu)}"></span></div>` : ''}
+      <details${ui.fbOffen === st.id ? ' open' : ''}><summary class="small">Rückmeldung${fb.length ? ` (${fb.length})` : ''}</summary>
+        <p class="small" style="margin-top:var(--space-2)">An die ganze Klasse</p>
+        <textarea class="txtin" style="width:100%;box-sizing:border-box" data-fb-klasse="${esc(st.id)}" maxlength="500">${esc(fbKl ? fbKl.text : '')}</textarea>
+        <button class="btn sm" data-act="fbKlasse" data-station="${esc(st.id)}">Speichern</button>
+        <p class="small" style="margin-top:var(--space-3)">An ein Kind (Pseudonym, das Kind nennt es Ihnen)</p>
+        <select class="txtin" style="width:100%;box-sizing:border-box" data-fb-kind="${esc(st.id)}"><option value="">Pseudonym wählen …</option>${(ui.pseudonyme || []).map(x => `<option value="${x.id}">${esc(x.pseudonym)}</option>`).join('')}</select>
+        <textarea class="txtin" style="width:100%;box-sizing:border-box" data-fb-text="${esc(st.id)}" maxlength="500"></textarea>
+        <button class="btn sm" data-act="fbKind" data-station="${esc(st.id)}">Senden</button>
+        ${fbKind.length ? `<ul class="lzlist">${fbKind.map(f => `<li><span><b>${esc(f.pseudonym)}:</b> ${esc(f.text)}</span><button class="btn sm" data-act="fbLoeschen" data-station="${esc(st.id)}" data-lernende="${f.lernende}">Löschen</button></li>`).join('')}</ul>` : ''}
+      </details></li>`;
+  }).join('');
+  return `<section class="card"><div class="tag">Lernpfad: Stationen</div><p class="small">${hinweis}</p>
+    <div style="display:grid;gap:6px;margin:var(--space-3) 0"><label><input type="radio" name="lpModus" value="nacheinander" ${lp.frei ? '' : 'checked'}> Stationen schalten sich nacheinander frei (Standard)</label>
+      <label><input type="radio" name="lpModus" value="frei" ${lp.frei ? 'checked' : ''}> Alle Stationen sind offen</label></div>
+    <ul class="lzlist">${zeilen}</ul>
+    <button class="btn btn-primary" data-act="lernpfadSpeichern">Freischaltung speichern</button>${ui.lpMeldung ? `<p class="small">${esc(ui.lpMeldung)}</p>` : ''}</section>`;
+}
+
 const titelLz = id => { const l = ui.paket && ui.paket.lernziele.find(x => x.id === id); return l ? l.titel : id; };
 function aufgabeInfo(id, nr) {
   const a = ui.paket && ui.paket.aufgaben.find(x => x.id === id);
@@ -102,6 +139,7 @@ function auswertungHtml() {
       <button class="btn sm" data-act="zurueck">Alle Klassen</button></div>
     <label class="einst" style="display:flex;margin-top:var(--space-3)">Thema <select data-act="paket">${pakete}</select></label></section>
     ${inhalt}
+    ${lernpfadHtml(k)}
     ${kapitelHtml(k)}
     <details class="card"><summary><span>Klasse löschen</span></summary><p class="small">Löscht die Klasse mit allen Lerncodes und Antworten sofort. Automatisch passiert das am ${esc(k.loeschen_ab)}.</p>
       ${ui.loeschen ? '<div class="btnrow"><button class="btn sm" data-act="loeschenJa">Endgültig löschen</button><button class="btn sm" data-act="loeschenNein">Abbrechen</button></div>' : '<button class="btn sm" data-act="loeschen">Löschen …</button>'}</details>`;
@@ -183,6 +221,27 @@ function waehleErlaubtesKapitel() {
   if (!erlaubt.some(p => p.id === ui.paketId)) ui.paketId = erlaubt[0].id;
   ladeAuswertung();
 }
+async function speichereLernpfad() {
+  const k = ui.klassen.find(x => x.id === ui.klasse), stationen = ui.paket.kompetenzen.map(s => s.id);
+  // Einträge anderer Kapitel bleiben, die dieses Kapitels kommen aus den Häkchen
+  const offen = [...((k.lernpfad || {}).offen || []).filter(id => !stationen.includes(id)),
+    ...[...document.querySelectorAll('[data-offen]')].filter(x => x.checked).map(x => x.value)];
+  const frei = (document.querySelector('input[name="lpModus"]:checked') || {}).value === 'frei';
+  try {
+    await aufruf('lm_klasse_lernpfad_setzen', { p_klasse: ui.klasse, p_lernpfad: { frei, offen } });
+    ui.klassen = await aufruf('lm_meine_klassen', {});
+    ui.lpMeldung = 'Gespeichert. Die Kinder sehen es beim nächsten Öffnen der App.'; ui.fehler = null;
+  } catch (e) { ui.fehler = e.message; }
+  render();
+}
+async function speichereFeedback(station, lernende, text) {
+  try {
+    await aufruf('lm_feedback_setzen', { p_klasse: ui.klasse, p_paket: ui.paketId, p_station: station, p_lernende: lernende, p_text: text });
+    await ladeFeedback(); ui.fbOffen = station; ui.fehler = null;
+  } catch (e) { ui.fehler = e.message; }
+  render();
+}
+
 async function speichereKapitel() {
   const ids = [...document.querySelectorAll('[data-kapitel]')].filter(x => x.checked).map(x => x.value);
   try {
@@ -204,8 +263,15 @@ async function ladeAuswertung() {
     const roh = (await import('../pakete/' + KATALOG.find(p => p.id === ui.paketId).datei.replace('./', ''))).default;
     ui.paket = ergaenze(roh, await ladeErgaenzung(roh.id), { alleFreigeben: true }); // nur zum Nachschlagen von Texten
     ui.daten = await aufruf('lm_dashboard', { p_klasse: ui.klasse, p_paket: ui.paketId }); ui.fehler = null;
+    await ladeFeedback();
   } catch (e) { ui.fehler = e.message; }
   render();
+}
+// Feedback der Klasse zu diesem Paket und Pseudonyme (nur zum Adressieren, keine Lerndaten)
+async function ladeFeedback() {
+  [ui.feedback, ui.pseudonyme] = await Promise.all([
+    aufruf('lm_feedback_liste', { p_klasse: ui.klasse, p_paket: ui.paketId }).catch(() => []),
+    aufruf('lm_klasse_pseudonyme', { p_klasse: ui.klasse }).catch(() => [])]);
 }
 
 function csv() {
@@ -256,9 +322,17 @@ $app.addEventListener('click', async e => {
   else if (a === 'alleZurueckJa') { ui.alleZurueckBestaetigen = false; setzeFreigabe(ui.pruefPaket.entwuerfe.filter(x => x.status === 'geprueft').map(x => x.id), 'zurueckgezogen'); }
   else if (a === 'freigabe') setzeFreigabe([b.dataset.id], b.dataset.s);
   else if (a === 'neuRendern') render();
-  else if (a === 'oeffnen') { ui.klasse = b.dataset.id; ui.loeschen = false; ui.kapitelMeldung = null; ui.kapitelOffen = false; waehleErlaubtesKapitel(); }
+  else if (a === 'oeffnen') { ui.klasse = b.dataset.id; ui.loeschen = false; ui.kapitelMeldung = null; ui.kapitelOffen = false; ui.lpMeldung = null; ui.fbOffen = null; waehleErlaubtesKapitel(); }
   else if (a === 'kapitelAlle' || a === 'kapitelKeine') document.querySelectorAll('[data-kapitel]').forEach(x => { x.checked = a === 'kapitelAlle'; });
   else if (a === 'kapitelSpeichern') speichereKapitel();
+  else if (a === 'lernpfadSpeichern') speichereLernpfad();
+  else if (a === 'fbKlasse') speichereFeedback(b.dataset.station, null, document.querySelector(`[data-fb-klasse="${CSS.escape(b.dataset.station)}"]`).value);
+  else if (a === 'fbKind') {
+    const kind = document.querySelector(`[data-fb-kind="${CSS.escape(b.dataset.station)}"]`).value, text = document.querySelector(`[data-fb-text="${CSS.escape(b.dataset.station)}"]`).value;
+    if (!kind || !text.trim()) { ui.fehler = 'Bitte ein Pseudonym wählen und einen Text schreiben.'; ui.fbOffen = b.dataset.station; return render(); }
+    speichereFeedback(b.dataset.station, kind, text);
+  }
+  else if (a === 'fbLoeschen') speichereFeedback(b.dataset.station, b.dataset.lernende, '');
   else if (a === 'zurueck') { ui.klasse = null; ui.daten = null; ui.pruefen = false; ladeKlassen(); }
   else if (a === 'csv') csv();
   else if (a === 'loeschen') { ui.loeschen = true; render(); }

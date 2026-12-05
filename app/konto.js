@@ -4,7 +4,7 @@
 //  * «lokal»: ohne Backend. Mehrere Profile pro Gerät («Wer übt?»), Lernstand nur auf diesem Gerät.
 import { rpc, backendAktiv } from './backend.js';
 import { ABMELDEN_NACH_MINUTEN } from './config.js';
-import { leeresModell, leereSerie, status } from '../motor/index.js';
+import { leeresModell, leereSerie, status, stationsStatus } from '../motor/index.js';
 
 const KONTO_KEY = 'lernmotor.konto.v2';
 const PROFILE_KEY = 'lernmotor.lokaleProfile.v1';
@@ -53,7 +53,7 @@ export async function registrieren(klassencode) {
 export async function anmelden(lerncode, geteilt) {
   const code = lerncode.trim().toLowerCase();
   const r = await rpc('lm_anmelden', { p_code: code });
-  konto = { modus: 'schule', id: 's' + kurzHash(code), lerncode: code, pseudonym: r.pseudonym, team: r.team, kapitel: r.kapitel ?? null, geteilt: !!geteilt, zuletzt: Date.now() };
+  konto = { modus: 'schule', id: 's' + kurzHash(code), lerncode: code, pseudonym: r.pseudonym, team: r.team, kapitel: r.kapitel ?? null, lernpfad: r.lernpfad || {}, geteilt: !!geteilt, zuletzt: Date.now() };
   kontoSpeichern();
   // Lernstand vom Server übernehmen (der Server ist massgebend)
   for (const [paketId, v] of Object.entries(r.lernstand || {})) {
@@ -72,7 +72,8 @@ export async function synchronisiere(paket, d) {
   for (const l of paket.lernziele) { const s = status(d.modell, l.id, jetzt); if (s !== 'neu') st[l.id] = s; }
   const antworten = d.ausstehend.antworten.slice(0, 500), sitzungen = d.ausstehend.sitzungen.slice(0, 50);
   const { ausstehend, ...lernstand } = d;
-  await rpc('lm_sync', { p_code: konto.lerncode, p_paket: paket.id, p_daten: lernstand, p_status: st, p_antworten: antworten, p_sitzungen: sitzungen });
+  await rpc('lm_sync', { p_code: konto.lerncode, p_paket: paket.id, p_daten: lernstand, p_status: st, p_antworten: antworten, p_sitzungen: sitzungen,
+    p_stationen: stationsStatus(paket, d.modell, jetzt) });
   d.ausstehend.antworten = d.ausstehend.antworten.slice(antworten.length);
   d.ausstehend.sitzungen = d.ausstehend.sitzungen.slice(sitzungen.length);
   speichereDaten(paket.id, d);
@@ -116,13 +117,19 @@ export async function meineDatenLoeschen() {
   konto = null; kontoSpeichern();
 }
 
-// Kapitel, die die Lehrperson für die Klasse freigeschaltet hat (null = alle). Wird bei jedem Öffnen neu geholt,
-// damit Änderungen der Lehrperson sofort gelten; ohne Verbindung gilt der zuletzt bekannte Stand.
-export async function ladeKapitel() {
-  if (!konto || konto.modus !== 'schule') return null;
-  try { konto.kapitel = await rpc('lm_klasse_kapitel', { p_code: konto.lerncode }); kontoSpeichern(); } catch (e) { /* letzter Stand bleibt */ }
-  return konto.kapitel;
+// Einstellungen der Klasse (Kapitel, Lernpfad) und Feedback der Lehrperson für ein Paket. Wird bei jedem Öffnen
+// neu geholt, damit Änderungen der Lehrperson sofort gelten; ohne Verbindung gilt der zuletzt bekannte Stand.
+export let feedback = [];
+export async function ladeKlasse(paketId) {
+  if (!konto || konto.modus !== 'schule') { feedback = []; return; }
+  try {
+    const r = await rpc('lm_kind_klasse', { p_code: konto.lerncode, p_paket: paketId });
+    konto.kapitel = r.kapitel ?? null; konto.lernpfad = r.lernpfad || {}; feedback = r.feedback || [];
+    kontoSpeichern();
+  } catch (e) { /* letzter Stand bleibt */ }
 }
+// Lernpfad der Klasse: { frei, offen }. Ohne Klasse: Standard (nacheinander).
+export const lernpfadEinstellung = () => (konto && konto.modus === 'schule' && konto.lernpfad) || {};
 export const erlaubteKapitel = () => (konto && konto.modus === 'schule' && Array.isArray(konto.kapitel) ? konto.kapitel : null);
 
 export async function klassenwertung() {

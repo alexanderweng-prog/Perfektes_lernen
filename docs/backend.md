@@ -51,6 +51,15 @@ Supabase-Projekt «Leistungs App» (Region eu-west-1, Irland). Der Lern-Motor li
 | `lm_klasse_erstellen(name)`, `lm_meine_klassen()`, `lm_klasse_loeschen(id)` | Lehrperson | Klassen verwalten |
 | `lm_dashboard(klasse, paket)` | Lehrperson | sechs aggregierte Ansichten |
 | `lm_freigabe_setzen(eintraege, status)` | Lehrperson | Ergänzungen freigeben/zurückziehen |
+| `lm_kind_klasse(code, paket)` | Kind | Kapitel und Lernpfad der Klasse, Feedback an die Klasse und an das Kind selbst |
+| `lm_klasse_kapitel_setzen(klasse, kapitel)` | Lehrperson | welche Kapitel die Kinder sehen (null = alle) |
+| `lm_klasse_lernpfad_setzen(klasse, {frei, offen})` | Lehrperson | Stationen alle offen oder einzelne zusätzlich offen |
+| `lm_klasse_pseudonyme(klasse)` | Lehrperson | Pseudonyme der Klasse, nur zum Adressieren von Feedback (keine Lerndaten) |
+| `lm_feedback_liste(klasse, paket)`, `lm_feedback_setzen(klasse, paket, station, kind, text)` | Lehrperson | Rückmeldung pro Station an die Klasse oder an ein Kind (leerer Text löscht) |
+
+**Lernpfad im Dashboard:** `lm_dashboard` liefert unter `stationen` pro Station die Anzahl Kinder mit «sitzt», «wackelt» und «noch nicht gefragt». Zahlen unter 5 erscheinen nicht (null). Ist nur eine Zahl verdeckt, wird zusätzlich die kleinste sichtbare verdeckt, damit sie sich nicht aus der Gesamtzahl zurückrechnen lässt. Die Stufe pro Station berechnet die App und schickt sie mit `lm_sync` (`p_stationen`), wie den Lernziel-Status.
+
+**Feedback an einzelne Kinder:** Die Lehrperson sieht dafür die Pseudonyme ihrer Klasse, aber keine Lerndaten einzelner Kinder. Welches Kind welches Pseudonym hat, weiss sie nur, wenn das Kind es ihr sagt. Feedback wird mit dem Kind bzw. der Klasse gelöscht.
 
 ## Bekannte Grenzen
 

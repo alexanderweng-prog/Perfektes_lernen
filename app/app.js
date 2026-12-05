@@ -3,7 +3,7 @@
 
 import {
   EINSTELLUNGEN as E, Sitzung, status, zaehleFaellige, freigegebeneLernziele, istNeu,
-  aktualisiereSerie, zieheBonus, stufe, fortschrittStufe
+  aktualisiereSerie, zieheBonus, stufe, fortschrittStufe, lernpfad
 } from '../motor/index.js';
 import * as K from './konto.js';
 import { rpc, backendAktiv } from './backend.js';
@@ -16,6 +16,7 @@ const SYNC_ALLE = 5; // nach so vielen Antworten im Hintergrund speichern
 const APP_VERSION = '2026-11-27'; // bei jeder Veröffentlichung anpassen, landet in jedem Protokolleintrag
 const PHASE = { faellig: 'Wiederholen', beispiel: 'Neu · Beispiel', mitHilfe: 'Neu · mit Hilfe', neu: 'Neu · ohne Hilfe', nochmals: 'Nochmals', kontrolle: 'Wiederholen', vertiefung: 'Vertiefung', simulation: 'Simulation' };
 const STATUS = { neu: 'neu', wackelt: 'wackelt', sitzt: 'sitzt' };
+const STUFE_STATION = { neu: 'noch nicht gefragt', wackelt: 'wackelt', sitzt: 'sitzt' };
 
 const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -54,6 +55,31 @@ async function ladePaket(id) {
   speichern();
 }
 
+/* ---------- Lernpfad ---------- */
+// Stationen mit Stufe und Freischaltung (Lehrperson kann pro Klasse alles oder einzelne Stationen öffnen)
+const aktuellerPfad = (jetzt = new Date()) => lernpfad(paket, daten.modell, { jetzt, freigabe: daten.freigabe, ...K.lernpfadEinstellung() });
+
+function pfadHtml(pfad, jetzt) {
+  if (!pfad.length) return '';
+  const sitzen = pfad.filter(s => s.stufe === 'sitzt').length;
+  const stationen = pfad.map((s, i) => {
+    const fb = K.feedback.filter(f => f.station === s.id);
+    const lz = s.lernziele.map(l => { const st = status(daten.modell, l.id, jetzt); return `<li><span>${esc(l.titel)}</span><span class="chip ${st}">${STATUS[st]}</span></li>`; }).join('');
+    const p = n => (100 * n / s.lernziele.length).toFixed(1) + '%';
+    const zu = s.zusatz ? 'Zusatzstation: Sie öffnet sich, wenn alle anderen Stationen sitzen.' : 'Sie öffnet sich, sobald du alle Lernziele der Station davor kennengelernt hast.';
+    const info = [s.offen ? STUFE_STATION[s.stufe] : 'noch gesperrt', s.faellig ? `${s.faellig} fällig` : '', fb.length ? 'Rückmeldung' : ''].filter(Boolean).join(' · ');
+    return `<li class="station ${s.offen ? s.stufe : 'zu'}"><details${fb.length ? ' open' : ''}><summary>
+        <span class="punkt" aria-hidden="true">${!s.offen ? '\u{1F512}' : s.stufe === 'sitzt' ? '\u2713' : i + 1}</span>
+        <span class="stitel"><b>${esc(s.titel)}</b>${s.zusatz ? ' <span class="chip">Zusatz</span>' : ''}<br><span class="small">${info} · ${s.zaehlung.sitzt}/${s.lernziele.length} sitzen</span></span></summary>
+      ${fb.map(f => `<div class="hilfe"><b>${f.persoenlich ? 'Rückmeldung für dich' : 'Rückmeldung an die Klasse'}:</b> ${esc(f.text)}</div>`).join('')}
+      ${s.offen ? '' : `<p class="small">${zu}</p>`}
+      <div class="tri3" aria-hidden="true"><span class="s" style="width:${p(s.zaehlung.sitzt)}"></span><span class="w" style="width:${p(s.zaehlung.wackelt)}"></span><span class="n" style="width:${p(s.zaehlung.neu)}"></span></div>
+      <ul class="lzlist">${lz}</ul></details></li>`;
+  }).join('');
+  return `<section class="card"><div class="row"><div class="tag">Dein Lernpfad</div><span class="small">${sitzen} von ${pfad.length} Stationen sitzen</span></div>
+    <ol class="pfad">${stationen}</ol></section>`;
+}
+
 // Kapitel, die das Kind sieht: in einer Klasse nur die von der Lehrperson freigeschalteten
 const sichtbar = p => !p.versteckt && (!K.erlaubteKapitel() || K.erlaubteKapitel().includes(p.id));
 const kapitelGesperrt = () => !!K.erlaubteKapitel() && !K.erlaubteKapitel().includes(paket.id);
@@ -83,7 +109,8 @@ function startHtml() {
   const jetzt = new Date();
   const lz = freigegebeneLernziele(paket, daten.freigabe);
   const faellig = zaehleFaellige(paket, daten.modell, { jetzt, freigabe: daten.freigabe });
-  const neu = lz.filter(l => istNeu(daten.modell, l.id)).length;
+  const pfad = aktuellerPfad(jetzt), offen = new Set(pfad.filter(s => s.offen).map(s => s.id));
+  const neu = lz.filter(l => istNeu(daten.modell, l.id) && offen.has(l.kompetenz)).length; // nur aus offenen Stationen
   const zaehl = { neu: 0, wackelt: 0, sitzt: 0 };
   lz.forEach(l => zaehl[status(daten.modell, l.id, jetzt)]++);
   const block = kapitelGesperrt()
@@ -95,16 +122,7 @@ function startHtml() {
        <button class="btn btn-primary block" data-act="block">Wiederholungsblock starten</button>
        <p class="small">Höchstens ${E.blockMaxAufgaben} Aufgaben oder ca. ${E.blockMaxMinuten} Minuten. Kürzer ist auch gut.</p>`
     : `<p><b>Alles erledigt.</b> Heute ist nichts fällig. Die Lernziele kommen von selbst zurück, wenn sie zu verblassen drohen.</p>`;
-  const proKompetenz = paket.kompetenzen.map(k => {
-    const ls = lz.filter(l => l.kompetenz === k.id);
-    if (!ls.length) return '';
-    const z = { neu: 0, wackelt: 0, sitzt: 0 };
-    const li = ls.map(l => { const s = status(daten.modell, l.id, jetzt); z[s]++; return `<li><span>${esc(l.titel)}</span><span class="chip ${s}">${STATUS[s]}</span></li>`; }).join('');
-    const p = n => (100 * n / ls.length).toFixed(1) + '%';
-    return `<details class="card"><summary><span>${esc(k.titel)}</span><span class="small mono">${z.sitzt}/${ls.length} sitzt</span></summary>
-      <div class="tri3" aria-hidden="true"><span class="s" style="width:${p(z.sitzt)}"></span><span class="w" style="width:${p(z.wackelt)}"></span><span class="n" style="width:${p(z.neu)}"></span></div>
-      <ul class="lzlist">${li}</ul></details>`;
-  }).join('');
+  const proKompetenz = pfadHtml(pfad, jetzt);
   const optionen = PAKETE.filter(p => sichtbar(p) || p.id === paket.id).map(p => `<option value="${p.id}" ${p.id === paket.id ? 'selected' : ''}>${esc(p.titel)} (${esc(p.kapitel)})</option>`).join('');
   const freigabe = paket.kompetenzen.map(k => `<label><input type="checkbox" data-act="freigabe" value="${k.id}" ${!daten.freigabe.length || daten.freigabe.includes(k.id) ? 'checked' : ''}> ${esc(k.titel)}</label>`).join('');
   const bonus = E.schalter.bonus && daten.bonus.length ? `<p class="small">Bonus-Trophäen: ${daten.bonus.map(b => `<span title="${esc(b.name)}">${b.icon}</span>`).join(' ')}</p>` : '';
@@ -350,7 +368,8 @@ function starteSimulation(laufend) {
 
 /* ---------- Ablauf ---------- */
 function starteSitzung(art) {
-  sitzung = new Sitzung(paket, daten.modell, { art, freigabe: daten.freigabe, appVersion: APP_VERSION });
+  const stationen = new Set(aktuellerPfad().filter(s => s.offen).map(s => s.id)); // neue Lernziele nur aus offenen Stationen
+  sitzung = new Sitzung(paket, daten.modell, { art, freigabe: daten.freigabe, stationen, appVersion: APP_VERSION });
   ui = { seite: 'runde' };
   naechste();
 }
@@ -472,7 +491,7 @@ $app.addEventListener('click', e => {
 });
 $app.addEventListener('change', async e => {
   const t = e.target;
-  if (t.dataset.act === 'paket') { await ladePaket(t.value); ui = {}; render(); }
+  if (t.dataset.act === 'paket') { await ladePaket(t.value); ui = {}; render(); await K.ladeKlasse(paket.id); if (!ui.seite) render(); }
   if (t.dataset.act === 'freigabe') {
     const an = [...document.querySelectorAll('[data-act="freigabe"]')].filter(x => x.checked).map(x => x.value);
     daten.freigabe = an.length === paket.kompetenzen.length ? [] : an;
@@ -506,11 +525,12 @@ async function oeffne() {
 // Vor dem Wechsel wird noch Offenes gespeichert, damit keine Antworten im ausgeblendeten Kapitel hängen bleiben.
 async function pruefeKapitel() {
   if (!K.konto || K.konto.modus !== 'schule') return;
-  await K.ladeKapitel();
+  await K.ladeKlasse(paket.id);
   const ziel = kapitelFuer(paket.id);
   if (ziel !== paket.id) {
     if (daten.ausstehend.antworten.length || daten.ausstehend.sitzungen.length) await sync();
     await ladePaket(ziel);
+    await K.ladeKlasse(paket.id);
   }
   if (!ui.seite) render();
 }
