@@ -21,7 +21,7 @@ Kennzeichnung: **[gesehen]** = im Code nachgeprüft, **[Vermutung]** = Einschät
   - Der Naturalia-Adapter macht aus jeder Naturalia-Station eine Kompetenz (`pakete/naturalia-adapter.js:19-21`) und aus jeder Lernkarte ein Lernziel (`:28-32`).
   - Zählung über alle 22 Pakete: je **6 Kompetenzen** und 20–29 Lernziele.
 - **Motor ohne Oberfläche [gesehen].**
-  - Der Lernstand eines Kindes ist ein Modell pro Paket mit einem Eintrag pro Lernziel (FSRS-Karte, Zähler; `motor/schuelermodell.js:16-18`, `:59-74`).
+  - Der Lernstand eines Kindes ist ein Modell pro Paket mit einem Eintrag pro Lernziel (FSRS-Karte, Zähler; `motor/schuelermodell.js:16-18`, `:60-74`).
   - Die Sitzung plant aus fälligen und neuen Lernzielen (`motor/sitzung.js:84-125`).
 - **App der Kinder: eine Datei, die HTML als Text erzeugt (`app/app.js`) [gesehen].**
   - Die Startseite (`startHtml`, ab `app/app.js:82`) zeigt Kennzahlen, den Knopf «Wiederholungsblock» und **pro Kompetenz eine aufklappbare Karte** mit Balken sitzt/wackelt/neu und der Liste der Lernziele (`app/app.js:98-107`).
